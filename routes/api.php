@@ -20,6 +20,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::get('/patients/{patient}/medical-records', [MobileMedicalRecordController::class, 'index'])
             ->whereNumber('patient')
             ->name('patients.medical-records.index');
+        Route::get('/patients/{patient}/medical-records/pdf', [MobileMedicalRecordController::class, 'pdf'])
+            ->whereNumber('patient')
+            ->name('patients.medical-records.pdf');
         Route::get('/bills', [MobileBillingController::class, 'index'])->name('bills.index');
         Route::post('/bills/{bill}/payment-submissions', [MobileBillingController::class, 'submitPayment'])
             ->whereNumber('bill')

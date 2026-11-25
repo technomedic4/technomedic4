@@ -3,13 +3,25 @@
 namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
+use App\Support\MedicalRecordPdf;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\HttpFoundation\Response;
 
 class MedicalRecordController extends Controller
 {
+    public function pdf(int $patient, MedicalRecordPdf $medicalRecordPdf): Response
+    {
+        return $medicalRecordPdf->response($patient);
+    }
+
+    public function downloadPdf(int $patient, MedicalRecordPdf $medicalRecordPdf): Response
+    {
+        return $medicalRecordPdf->response($patient, true);
+    }
+
     public function index(Request $request): View
     {
         $validated = $request->validate([

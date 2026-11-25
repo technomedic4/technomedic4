@@ -740,6 +740,14 @@
     flex-shrink: 0;
 }
 
+.staff-button-group {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 .staff-text-link,
 .staff-inline-action,
 .staff-cancel-link {

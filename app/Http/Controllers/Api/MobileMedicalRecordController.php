@@ -4,13 +4,34 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\MedicalRecordPdf;
 use App\Support\MobilePatientAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
 
 class MobileMedicalRecordController extends Controller
 {
+    public function pdf(
+        Request $request,
+        int $patient,
+        MobilePatientAccess $patientAccess,
+        MedicalRecordPdf $medicalRecordPdf,
+    ): Response {
+        $validated = $request->validate([
+            'download' => ['sometimes', 'boolean'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+        abort_unless($patientAccess->patientIds($user)->contains($patient), JsonResponse::HTTP_NOT_FOUND);
+
+        $download = filter_var($validated['download'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        return $medicalRecordPdf->response($patient, $download);
+    }
+
     public function index(
         Request $request,
         int $patient,
@@ -128,6 +149,13 @@ class MobileMedicalRecordController extends Controller
         return response()->json([
             'data' => [
                 'patient' => $patientProfile,
+                'medical_record_pdf' => [
+                    'view_url' => route('api.v1.patients.medical-records.pdf', ['patient' => $patient]),
+                    'download_url' => route('api.v1.patients.medical-records.pdf', [
+                        'patient' => $patient,
+                        'download' => 1,
+                    ]),
+                ],
                 'records' => $records,
             ],
         ]);

@@ -100,6 +100,65 @@ class MedicalRecordWorkflowTest extends TestCase
             $table->unsignedInteger('bill_item_id')->nullable()->unique();
             $table->timestamps();
         });
+
+        Schema::create('inpatient_admissions', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('patient_id');
+            $table->unsignedInteger('appointment_id')->nullable();
+            $table->string('room_number', 30)->nullable();
+            $table->string('bed_number', 30)->nullable();
+            $table->text('admission_reason');
+            $table->timestamp('admitted_at');
+            $table->timestamp('discharged_at')->nullable();
+            $table->timestamp('doctor_discharge_approved_at')->nullable();
+        });
+
+        Schema::create('patient_care_updates', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('patient_id');
+            $table->unsignedInteger('inpatient_admission_id')->nullable();
+            $table->string('update_status')->nullable();
+            $table->decimal('temperature_celsius', 4, 1)->nullable();
+            $table->string('blood_pressure', 15)->nullable();
+            $table->unsignedSmallInteger('pulse_rate')->nullable();
+            $table->unsignedSmallInteger('respiratory_rate')->nullable();
+            $table->unsignedTinyInteger('oxygen_saturation')->nullable();
+            $table->text('notes')->nullable();
+            $table->timestamp('created_at')->nullable();
+        });
+
+        Schema::create('laboratory_orders', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('patient_id');
+            $table->text('requested_tests');
+            $table->text('clinical_notes')->nullable();
+            $table->string('status', 20)->default('Pending');
+            $table->text('results')->nullable();
+            $table->text('result_notes')->nullable();
+            $table->timestamp('resulted_at')->nullable();
+        });
+
+        Schema::create('laboratory_results', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('laboratory_order_id');
+            $table->string('parameter_name');
+            $table->string('result_value');
+            $table->string('unit')->nullable();
+            $table->string('reference_range')->nullable();
+            $table->string('interpretation')->nullable();
+            $table->unsignedSmallInteger('sort_order')->default(0);
+        });
+
+        Schema::create('personal_access_tokens', function (Blueprint $table): void {
+            $table->id();
+            $table->morphs('tokenable');
+            $table->text('name');
+            $table->string('token', 64)->unique();
+            $table->text('abilities')->nullable();
+            $table->timestamp('last_used_at')->nullable();
+            $table->timestamp('expires_at')->nullable()->index();
+            $table->timestamps();
+        });
     }
 
     public function test_receptionist_can_search_for_a_patient_and_open_their_medical_record(): void
@@ -176,6 +235,119 @@ class MedicalRecordWorkflowTest extends TestCase
             ->assertSeeText($nurse->email)
             ->assertDontSeeText('Tindakan pasien lain')
             ->assertDontSeeText('Catatan pasien lain.');
+    }
+
+    public function test_staff_can_view_and_download_a_medical_record_pdf(): void
+    {
+        $staff = $this->createUser('Resepsionis');
+        $patientId = $this->createPatient('Maya Pasien', 'RM-00000042');
+        [$doctorId, $scheduleId] = $this->createDoctorSchedule('Dr. Farid');
+        $appointmentId = $this->createAppointment($patientId, $scheduleId, 'Completed', 'Demam sejak kemarin');
+
+        DB::table('doctor_consultations')->insert([
+            'appointment_id' => $appointmentId,
+            'patient_id' => $patientId,
+            'doctor_id' => $doctorId,
+            'diagnosis' => 'Infeksi saluran pernapasan',
+            'treatment_plan' => 'Istirahat dan kontrol bila belum membaik.',
+            'disposition' => 'Rawat Jalan',
+            'notes' => 'Kondisi stabil.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $admissionId = DB::table('inpatient_admissions')->insertGetId([
+            'patient_id' => $patientId,
+            'admission_reason' => 'Observasi lanjutan',
+            'admitted_at' => now(),
+        ]);
+        DB::table('patient_care_updates')->insert([
+            'patient_id' => $patientId,
+            'inpatient_admission_id' => $admissionId,
+            'update_status' => 'Stabil',
+            'temperature_celsius' => 36.8,
+            'blood_pressure' => '120/80',
+            'pulse_rate' => 72,
+            'respiratory_rate' => 16,
+            'oxygen_saturation' => 98,
+            'notes' => 'Pasien beristirahat.',
+            'created_at' => now(),
+        ]);
+        DB::table('inpatient_nursing_treatments')->insert([
+            'admission_id' => $admissionId,
+            'patient_id' => $patientId,
+            'treatment_name' => 'Pemeriksaan tanda vital',
+            'recorded_by_user_id' => $staff->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $laboratoryOrderId = DB::table('laboratory_orders')->insertGetId([
+            'patient_id' => $patientId,
+            'requested_tests' => 'Pemeriksaan darah',
+            'result_notes' => 'Hasil dalam batas wajar.',
+            'resulted_at' => now(),
+        ]);
+        DB::table('laboratory_results')->insert([
+            'laboratory_order_id' => $laboratoryOrderId,
+            'parameter_name' => 'Hemoglobin',
+            'result_value' => '13.5',
+            'unit' => 'g/dL',
+            'reference_range' => '12-16',
+            'interpretation' => 'Normal',
+            'sort_order' => 1,
+        ]);
+
+        $viewPdf = $this->actingAs($staff)
+            ->get(route('staff.medical-records.pdf', $patientId))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        self::assertStringContainsString('inline', $viewPdf->headers->get('content-disposition'));
+        self::assertStringStartsWith('%PDF-', $viewPdf->getContent());
+
+        $downloadPdf = $this->actingAs($staff)
+            ->get(route('staff.medical-records.pdf.download', $patientId))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        self::assertStringContainsString('attachment', $downloadPdf->headers->get('content-disposition'));
+        self::assertStringStartsWith('%PDF-', $downloadPdf->getContent());
+    }
+
+    public function test_mobile_patient_can_view_or_download_only_their_medical_record_pdf(): void
+    {
+        $patientUser = $this->createUser('Pasien');
+        $patientId = $this->createPatient('Maya Pasien', 'RM-00000042');
+        DB::table('patient_profiles')->where('id', $patientId)->update(['user_id' => $patientUser->id]);
+        $otherPatientId = $this->createPatient('Pasien Lain', 'RM-00000043');
+        $token = $patientUser->createToken('test-mobile')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson("/api/v1/patients/{$patientId}/medical-records")
+            ->assertOk()
+            ->assertJsonPath('data.medical_record_pdf.view_url', route(
+                'api.v1.patients.medical-records.pdf',
+                ['patient' => $patientId],
+            ))
+            ->assertJsonPath('data.medical_record_pdf.download_url', route(
+                'api.v1.patients.medical-records.pdf',
+                ['patient' => $patientId, 'download' => 1],
+            ));
+
+        $viewPdf = $this->withToken($token)
+            ->get("/api/v1/patients/{$patientId}/medical-records/pdf")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        self::assertStringContainsString('inline', $viewPdf->headers->get('content-disposition'));
+        self::assertStringStartsWith('%PDF-', $viewPdf->getContent());
+
+        $downloadPdf = $this->withToken($token)
+            ->get("/api/v1/patients/{$patientId}/medical-records/pdf?download=1")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        self::assertStringContainsString('attachment', $downloadPdf->headers->get('content-disposition'));
+        self::assertStringStartsWith('%PDF-', $downloadPdf->getContent());
+
+        $this->withToken($token)
+            ->get("/api/v1/patients/{$otherPatientId}/medical-records/pdf")
+            ->assertNotFound();
     }
 
     private function createUser(string $roleName): User
