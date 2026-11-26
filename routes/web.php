@@ -177,6 +177,10 @@ Route::middleware(['auth', 'staff'])
             ->get('/medical-records', [MedicalRecordController::class, 'index'])
             ->name('medical-records.index');
         Route::middleware('staff-role:Resepsionis,Admin,Dokter')
+            ->get('/medical-records/{patient}/report', [MedicalRecordController::class, 'report'])
+            ->whereNumber('patient')
+            ->name('medical-records.report');
+        Route::middleware('staff-role:Resepsionis,Admin,Dokter')
             ->get('/medical-records/{patient}/pdf', [MedicalRecordController::class, 'pdf'])
             ->whereNumber('patient')
             ->name('medical-records.pdf');

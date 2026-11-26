@@ -39,7 +39,7 @@
                         <p>{{ $patient->medical_record_number ?: 'Nomor rekam medis belum tersedia' }}</p>
                     </div>
                     <div class="staff-button-group">
-                        <a class="staff-secondary-button staff-button-link" href="{{ route('staff.medical-records.pdf', $patient->id) }}" target="_blank" rel="noopener">Lihat PDF</a>
+                        <a class="staff-secondary-button staff-button-link" href="{{ route('staff.medical-records.report', $patient->id) }}">Lihat laporan</a>
                         <a class="staff-secondary-button staff-button-link" href="{{ route('staff.medical-records.pdf.download', $patient->id) }}">Unduh PDF</a>
                         <a class="staff-secondary-button staff-button-link" href="{{ route('staff.medical-records.index') }}">Kembali ke daftar pasien</a>
                     </div>

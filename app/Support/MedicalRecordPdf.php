@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class MedicalRecordPdf
 {
-    public function response(int $patientId, bool $download = false): Response
+    public function data(int $patientId): array
     {
         $patient = DB::table('patient_profiles')->where('id', $patientId)->first();
         abort_if($patient === null, 404, 'Pasien tidak ditemukan.');
@@ -30,8 +30,10 @@ class MedicalRecordPdf
                 'doctors.full_name as doctor_name',
                 'departments.name as department_name',
                 'consultations.diagnosis',
+                'consultations.examination_findings',
                 'consultations.treatment_plan',
                 'consultations.disposition',
+                'consultations.referral_reason',
                 'consultations.notes',
                 'referral_departments.name as referral_department_name',
             ])
@@ -111,7 +113,28 @@ class MedicalRecordPdf
             ->orderBy('results.sort_order')
             ->get();
 
-        $pdf = Pdf::loadView('pdf.medical-record', compact(
+        $prescriptions = DB::table('prescriptions as prescriptions')
+            ->join('doctor_consultations as consultations', 'consultations.id', '=', 'prescriptions.consultation_id')
+            ->join('appointments', 'appointments.id', '=', 'consultations.appointment_id')
+            ->join('prescription_items as items', 'items.prescription_id', '=', 'prescriptions.id')
+            ->where('prescriptions.patient_id', $patientId)
+            ->where('appointments.status', 'Completed')
+            ->select([
+                'appointments.appointment_date',
+                'items.medicine_name',
+                'items.strength',
+                'items.dosage_form',
+                'items.unit',
+                'items.quantity',
+                'items.dosage',
+                'items.instructions',
+                'prescriptions.dispensed_at',
+            ])
+            ->orderByDesc('appointments.appointment_date')
+            ->orderByDesc('items.id')
+            ->get();
+
+        return compact(
             'patient',
             'consultations',
             'admissions',
@@ -119,10 +142,17 @@ class MedicalRecordPdf
             'nursingTreatments',
             'laboratoryOrders',
             'laboratoryResults',
-        ))->setPaper('a4');
+            'prescriptions',
+        );
+    }
+
+    public function response(int $patientId, bool $download = false): Response
+    {
+        $data = $this->data($patientId);
+        $pdf = Pdf::loadView('pdf.medical-record', $data)->setPaper('a4');
 
         $filename = 'rekam-medis-'.Str::slug(
-            $patient->medical_record_number ?: $patient->full_name,
+            $data['patient']->medical_record_number ?: $data['patient']->full_name,
         ).'.pdf';
 
         return $download ? $pdf->download($filename) : $pdf->stream($filename);

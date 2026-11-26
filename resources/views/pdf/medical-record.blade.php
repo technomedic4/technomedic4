@@ -62,8 +62,28 @@
                         <td>{{ \Illuminate\Support\Carbon::parse($record->appointment_date)->locale('id')->translatedFormat('d F Y') }}<br><span class="muted">{{ $record->booking_code }}</span></td>
                         <td>{{ $record->doctor_name }}<br><span class="muted">{{ $record->department_name }}</span></td>
                         <td>{{ $record->initial_complaint ?: '—' }}</td>
-                        <td>{{ $record->diagnosis ?: '—' }}<br><span class="muted">{{ $record->disposition ?: '' }}{{ $record->referral_department_name ? ' · Rujukan: '.$record->referral_department_name : '' }}</span></td>
-                        <td>{{ $record->treatment_plan ?: '—' }}{{ $record->notes ? "\n".$record->notes : '' }}</td>
+                        <td>{{ $record->diagnosis ?: '—' }}<br><span class="muted">{{ $record->disposition ?: '' }}{{ $record->referral_department_name ? ' · Rujukan: '.$record->referral_department_name : '' }}</span>{{ $record->referral_reason ? "\nAlasan rujukan: ".$record->referral_reason : '' }}</td>
+                        <td>{{ $record->examination_findings ? 'Pemeriksaan: '.$record->examination_findings."\n" : '' }}{{ $record->treatment_plan ?: '—' }}{{ $record->notes ? "\n".$record->notes : '' }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+
+    <h2>Riwayat Pengobatan</h2>
+    @if ($prescriptions->isEmpty())
+        <p class="empty">Belum ada resep yang tercatat.</p>
+    @else
+        <table class="records">
+            <thead><tr><th>Tanggal</th><th>Obat</th><th>Dosis / aturan pakai</th><th>Jumlah</th><th>Status</th></tr></thead>
+            <tbody>
+                @foreach ($prescriptions as $prescription)
+                    <tr>
+                        <td>{{ \Illuminate\Support\Carbon::parse($prescription->appointment_date)->locale('id')->translatedFormat('d F Y') }}</td>
+                        <td>{{ $prescription->medicine_name }}{{ $prescription->strength ? ' '.$prescription->strength : '' }}{{ $prescription->dosage_form ? ' · '.$prescription->dosage_form : '' }}</td>
+                        <td>{{ $prescription->dosage }}<br>{{ $prescription->instructions }}</td>
+                        <td>{{ $prescription->quantity }} {{ $prescription->unit }}</td>
+                        <td>{{ $prescription->dispensed_at ? 'Sudah diserahkan' : 'Belum diserahkan' }}</td>
                     </tr>
                 @endforeach
             </tbody>

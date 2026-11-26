@@ -17,6 +17,11 @@ class MedicalRecordController extends Controller
         return $medicalRecordPdf->response($patient);
     }
 
+    public function report(int $patient, MedicalRecordPdf $medicalRecordPdf): View
+    {
+        return view('staff.medical-records.report', $medicalRecordPdf->data($patient));
+    }
+
     public function downloadPdf(int $patient, MedicalRecordPdf $medicalRecordPdf): Response
     {
         return $medicalRecordPdf->response($patient, true);

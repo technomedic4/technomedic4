@@ -83,9 +83,11 @@ class MedicalRecordWorkflowTest extends TestCase
             $table->unsignedInteger('patient_id');
             $table->unsignedInteger('doctor_id');
             $table->text('diagnosis');
+            $table->text('examination_findings')->nullable();
             $table->text('treatment_plan');
             $table->string('disposition', 20)->nullable();
             $table->unsignedInteger('referral_department_id')->nullable();
+            $table->text('referral_reason')->nullable();
             $table->text('notes')->nullable();
             $table->timestamps();
         });
@@ -147,6 +149,27 @@ class MedicalRecordWorkflowTest extends TestCase
             $table->string('reference_range')->nullable();
             $table->string('interpretation')->nullable();
             $table->unsignedSmallInteger('sort_order')->default(0);
+        });
+
+        Schema::create('prescriptions', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('consultation_id');
+            $table->unsignedInteger('patient_id');
+            $table->unsignedInteger('doctor_id');
+            $table->unsignedInteger('bill_id');
+            $table->timestamp('dispensed_at')->nullable();
+        });
+
+        Schema::create('prescription_items', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('prescription_id');
+            $table->string('medicine_name');
+            $table->string('strength')->nullable();
+            $table->string('dosage_form')->nullable();
+            $table->string('unit');
+            $table->unsignedInteger('quantity');
+            $table->string('dosage');
+            $table->text('instructions');
         });
 
         Schema::create('personal_access_tokens', function (Blueprint $table): void {
@@ -244,16 +267,33 @@ class MedicalRecordWorkflowTest extends TestCase
         [$doctorId, $scheduleId] = $this->createDoctorSchedule('Dr. Farid');
         $appointmentId = $this->createAppointment($patientId, $scheduleId, 'Completed', 'Demam sejak kemarin');
 
-        DB::table('doctor_consultations')->insert([
+        $consultationId = DB::table('doctor_consultations')->insertGetId([
             'appointment_id' => $appointmentId,
             'patient_id' => $patientId,
             'doctor_id' => $doctorId,
             'diagnosis' => 'Infeksi saluran pernapasan',
+            'examination_findings' => 'Tenggorokan sedikit kemerahan.',
             'treatment_plan' => 'Istirahat dan kontrol bila belum membaik.',
             'disposition' => 'Rawat Jalan',
             'notes' => 'Kondisi stabil.',
             'created_at' => now(),
             'updated_at' => now(),
+        ]);
+        $prescriptionId = DB::table('prescriptions')->insertGetId([
+            'consultation_id' => $consultationId,
+            'patient_id' => $patientId,
+            'doctor_id' => $doctorId,
+            'bill_id' => 1,
+        ]);
+        DB::table('prescription_items')->insert([
+            'prescription_id' => $prescriptionId,
+            'medicine_name' => 'Paracetamol',
+            'strength' => '500 mg',
+            'dosage_form' => 'Tablet',
+            'unit' => 'tablet',
+            'quantity' => 10,
+            'dosage' => '3 kali sehari',
+            'instructions' => 'Diminum sesudah makan.',
         ]);
         $admissionId = DB::table('inpatient_admissions')->insertGetId([
             'patient_id' => $patientId,
@@ -295,6 +335,16 @@ class MedicalRecordWorkflowTest extends TestCase
             'interpretation' => 'Normal',
             'sort_order' => 1,
         ]);
+
+        $this->actingAs($staff)
+            ->get(route('staff.medical-records.report', $patientId))
+            ->assertOk()
+            ->assertSeeText('RINGKASAN REKAM MEDIS PASIEN')
+            ->assertSeeText('Keluhan utama')
+            ->assertSeeText('Tenggorokan sedikit kemerahan.')
+            ->assertSeeText('Paracetamol')
+            ->assertSeeText('Pemeriksaan tanda vital')
+            ->assertSeeText('Hemoglobin');
 
         $viewPdf = $this->actingAs($staff)
             ->get(route('staff.medical-records.pdf', $patientId))
