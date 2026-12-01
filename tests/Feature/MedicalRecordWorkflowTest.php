@@ -151,6 +151,47 @@ class MedicalRecordWorkflowTest extends TestCase
             $table->unsignedSmallInteger('sort_order')->default(0);
         });
 
+        Schema::create('radiology_types', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name');
+            $table->string('modality');
+            $table->text('description')->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+
+        Schema::create('radiology_orders', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('exam_number');
+            $table->unsignedInteger('consultation_id');
+            $table->unsignedInteger('patient_id');
+            $table->unsignedInteger('referring_doctor_id');
+            $table->unsignedInteger('radiology_type_id');
+            $table->unsignedInteger('requested_by_user_id');
+            $table->timestamp('scheduled_at')->nullable();
+            $table->string('status');
+        });
+
+        Schema::create('radiology_examinations', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('radiology_order_id');
+        });
+
+        Schema::create('radiology_results', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('radiology_examination_id');
+            $table->text('description');
+            $table->text('conclusion');
+            $table->unsignedInteger('validated_by_doctor_id')->nullable();
+            $table->timestamp('published_at')->nullable();
+        });
+
+        Schema::create('radiology_images', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedInteger('radiology_examination_id');
+            $table->string('original_name');
+        });
+
         Schema::create('prescriptions', function (Blueprint $table): void {
             $table->increments('id');
             $table->unsignedInteger('consultation_id');

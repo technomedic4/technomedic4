@@ -29,6 +29,10 @@ class StaffDashboardController extends Controller
             return redirect()->route('staff.laboratory.requests.index');
         }
 
+        if ($role === HospitalStaffRole::RadiologyDoctor) {
+            return redirect()->route('staff.radiology.dashboard');
+        }
+
         $doctorId = null;
 
         if ($role === HospitalStaffRole::Doctor) {

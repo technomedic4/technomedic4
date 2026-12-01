@@ -8,6 +8,7 @@ enum HospitalStaffRole: string
     case Receptionist = 'Resepsionis';
     case Nurse = 'Perawat';
     case Doctor = 'Dokter';
+    case RadiologyDoctor = 'Dokter Radiologi';
     case Finance = 'Keuangan';
     case Pharmacy = 'Farmasi';
     case Laboratory = 'Laboratorium';

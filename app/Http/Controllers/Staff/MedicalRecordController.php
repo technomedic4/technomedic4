@@ -109,10 +109,47 @@ class MedicalRecordController extends Controller
             ->orderByDesc('treatments.id')
             ->get();
 
+        $radiologyOrders = DB::table('radiology_orders as orders')
+            ->join('radiology_examinations as examinations', 'examinations.radiology_order_id', '=', 'orders.id')
+            ->join('radiology_results as results', 'results.radiology_examination_id', '=', 'examinations.id')
+            ->join('radiology_types as types', 'types.id', '=', 'orders.radiology_type_id')
+            ->join('doctors as referring_doctors', 'referring_doctors.id', '=', 'orders.referring_doctor_id')
+            ->join('doctors as validating_doctors', 'validating_doctors.id', '=', 'results.validated_by_doctor_id')
+            ->where('orders.patient_id', $patient)
+            ->where('orders.status', 'Hasil diterbitkan')
+            ->whereNotNull('results.published_at')
+            ->select([
+                'orders.id',
+                'orders.exam_number',
+                'orders.scheduled_at',
+                'types.name as examination_name',
+                'types.modality',
+                'referring_doctors.full_name as referring_doctor_name',
+                'validating_doctors.full_name as validating_doctor_name',
+                'results.description',
+                'results.conclusion',
+                'results.published_at',
+            ])
+            ->orderByDesc('results.published_at')
+            ->get();
+        $radiologyImages = DB::table('radiology_images as images')
+            ->join('radiology_examinations as examinations', 'examinations.id', '=', 'images.radiology_examination_id')
+            ->whereIn('examinations.radiology_order_id', $radiologyOrders->pluck('id'))
+            ->select([
+                'examinations.radiology_order_id',
+                'images.id',
+                'images.original_name',
+            ])
+            ->orderBy('images.id')
+            ->get()
+            ->groupBy('radiology_order_id');
+
         return view('staff.medical-records.show', [
             'patient' => $patientRecord,
             'records' => $records,
             'nursingTreatments' => $nursingTreatments,
+            'radiologyOrders' => $radiologyOrders,
+            'radiologyImages' => $radiologyImages,
         ]);
     }
 }

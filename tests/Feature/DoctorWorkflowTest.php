@@ -194,6 +194,30 @@ class DoctorWorkflowTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('radiology_types', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('name')->unique();
+            $table->string('modality');
+            $table->text('description')->nullable();
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+
+        Schema::create('radiology_orders', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->string('exam_number')->unique();
+            $table->unsignedInteger('consultation_id');
+            $table->unsignedInteger('patient_id');
+            $table->unsignedInteger('referring_doctor_id');
+            $table->unsignedInteger('radiology_type_id');
+            $table->unsignedInteger('requested_by_user_id');
+            $table->unsignedInteger('scheduled_by_user_id')->nullable();
+            $table->timestamp('scheduled_at')->nullable();
+            $table->text('clinical_notes')->nullable();
+            $table->string('status');
+            $table->timestamps();
+        });
+
         Schema::create('inpatient_admissions', function (Blueprint $table): void {
             $table->increments('id');
             $table->unsignedInteger('patient_id');
@@ -319,6 +343,99 @@ class DoctorWorkflowTest extends TestCase
         ])->assertSessionHasErrors('appointment');
 
         $this->assertDatabaseCount('doctor_consultations', 1);
+    }
+
+    public function test_referring_doctor_can_create_a_radiology_request_with_the_consultation(): void
+    {
+        [$doctor, $scheduleId] = $this->createDoctor('Dr. Perujuk');
+        $appointmentId = $this->createAppointment($scheduleId, 'Checked-In', 'Pasien Radiologi');
+        $this->createNursingAssessment($appointmentId);
+        $this->validatePatientCondition($doctor, $appointmentId);
+        $typeId = DB::table('radiology_types')->insertGetId([
+            'name' => 'Rontgen Thorax',
+            'modality' => 'X-Ray',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($doctor->user)
+            ->post(route('staff.doctor.appointments.consultation.store', $appointmentId), [
+                'diagnosis' => 'Batuk berkepanjangan',
+                'treatment_plan' => 'Evaluasi lanjutan.',
+                'disposition' => 'Rawat Jalan',
+                'referral_slot' => 'none',
+                'radiology_requested' => '1',
+                'radiology_type_id' => $typeId,
+                'radiology_notes' => 'Evaluasi paru.',
+            ])
+            ->assertRedirect(route('staff.doctor.appointments.show', $appointmentId))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('radiology_orders', [
+            'consultation_id' => DB::table('doctor_consultations')->where('appointment_id', $appointmentId)->value('id'),
+            'patient_id' => DB::table('appointments')->where('id', $appointmentId)->value('patient_id'),
+            'referring_doctor_id' => $doctor->id,
+            'radiology_type_id' => $typeId,
+            'requested_by_user_id' => $doctor->user->id,
+            'clinical_notes' => 'Evaluasi paru.',
+            'status' => 'Menunggu konfirmasi',
+        ]);
+        $this->assertMatchesRegularExpression(
+            '/^RAD-'.now()->format('Ymd').'-\d{8}$/',
+            DB::table('radiology_orders')->value('exam_number'),
+        );
+    }
+
+    public function test_doctor_can_add_a_radiology_request_after_the_consultation_was_saved(): void
+    {
+        [$doctor, $scheduleId] = $this->createDoctor('Dr. Perujuk');
+        $appointmentId = $this->createAppointment($scheduleId, 'Completed', 'Pasien Radiologi Susulan');
+        $patientId = DB::table('appointments')->where('id', $appointmentId)->value('patient_id');
+        $consultationId = DB::table('doctor_consultations')->insertGetId([
+            'appointment_id' => $appointmentId,
+            'patient_id' => $patientId,
+            'doctor_id' => $doctor->id,
+            'diagnosis' => 'Batuk berkepanjangan',
+            'treatment_plan' => 'Evaluasi lanjutan.',
+            'disposition' => 'Rawat Jalan',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $typeId = DB::table('radiology_types')->insertGetId([
+            'name' => 'Rontgen Thorax',
+            'modality' => 'X-Ray',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($doctor->user)
+            ->get(route('staff.doctor.appointments.show', $appointmentId))
+            ->assertOk()
+            ->assertSeeText('Ajukan pemeriksaan radiologi');
+
+        $this->actingAs($doctor->user)
+            ->post(route('staff.doctor.appointments.radiology.store', $appointmentId), [
+                'radiology_type_id' => $typeId,
+                'radiology_notes' => 'Evaluasi paru.',
+            ])
+            ->assertRedirect(route('staff.doctor.appointments.show', $appointmentId))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('radiology_orders', [
+            'consultation_id' => $consultationId,
+            'patient_id' => $patientId,
+            'referring_doctor_id' => $doctor->id,
+            'radiology_type_id' => $typeId,
+            'requested_by_user_id' => $doctor->user->id,
+            'clinical_notes' => 'Evaluasi paru.',
+            'status' => 'Menunggu konfirmasi',
+        ]);
+
+        $this->actingAs($doctor->user)
+            ->post(route('staff.doctor.appointments.radiology.store', $appointmentId), [
+                'radiology_type_id' => $typeId,
+            ])
+            ->assertSessionHasErrors('radiology_type_id');
+
+        $this->assertDatabaseCount('radiology_orders', 1);
     }
 
     public function test_doctor_cannot_open_or_record_a_patient_before_check_in(): void

@@ -123,6 +123,26 @@
                         </table>
                     </div>
                 </section>
+
+                <section class="staff-panel">
+                    <div class="staff-panel-heading"><div><h2>Hasil pemeriksaan radiologi</h2><p>Hasil yang sudah divalidasi dan diterbitkan oleh Dokter Radiologi.</p></div></div>
+                    @forelse ($radiologyOrders as $radiologyOrder)
+                        <article class="staff-record-field">
+                            <span>{{ $radiologyOrder->examination_name }} · {{ $radiologyOrder->modality }} · {{ $radiologyOrder->exam_number }}</span>
+                            <p><strong>Dokter pengirim:</strong> {{ $radiologyOrder->referring_doctor_name }} · <strong>Dokter Radiologi:</strong> {{ $radiologyOrder->validating_doctor_name }}</p>
+                            <p><strong>Deskripsi / temuan</strong></p>
+                            <p class="staff-pre-line">{{ $radiologyOrder->description }}</p>
+                            <p><strong>Kesimpulan</strong></p>
+                            <p class="staff-pre-line">{{ $radiologyOrder->conclusion }}</p>
+                            <p>Diterbitkan {{ \Illuminate\Support\Carbon::parse($radiologyOrder->published_at)->locale('id')->translatedFormat('d F Y, H:i') }}</p>
+                            @foreach ($radiologyImages->get($radiologyOrder->id, collect()) as $radiologyImage)
+                                <a class="staff-inline-action" href="{{ route('staff.radiology.images.show', $radiologyImage->id) }}" target="_blank" rel="noopener">Lihat gambar: {{ $radiologyImage->original_name }}</a>
+                            @endforeach
+                        </article>
+                    @empty
+                        <p class="staff-empty-state">Belum ada hasil radiologi yang diterbitkan untuk pasien ini.</p>
+                    @endforelse
+                </section>
             </div>
         </main>
     </div>

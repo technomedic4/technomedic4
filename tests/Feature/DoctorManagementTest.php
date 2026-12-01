@@ -44,7 +44,10 @@ class DoctorManagementTest extends TestCase
             $table->string('str_number', 100)->unique();
         });
 
-        DB::table('roles')->insert(['role_name' => 'Dokter']);
+        DB::table('roles')->insert([
+            ['role_name' => 'Dokter'],
+            ['role_name' => 'Dokter Radiologi'],
+        ]);
     }
 
     public function test_receptionist_can_create_a_doctor_account_and_link_the_doctor_profile(): void
@@ -116,6 +119,63 @@ class DoctorManagementTest extends TestCase
         $this->actingAs($this->createUser('Dokter'))
             ->get(route('staff.management.doctors.index'))
             ->assertForbidden();
+    }
+
+    public function test_receptionist_can_create_a_radiology_doctor_account(): void
+    {
+        DB::table('roles')->where('role_name', 'Dokter Radiologi')->delete();
+        $departmentId = DB::table('departments')->insertGetId(['name' => 'Radiologi']);
+
+        $this->actingAs($this->createUser('Resepsionis'))
+            ->post(route('staff.management.doctors.store'), [
+                'full_name' => 'Dr. Bima Radiologi',
+                'email' => 'bima.radiologi@example.com',
+                'phone_number' => '081234567891',
+                'password' => 'safe-doctor-password',
+                'password_confirmation' => 'safe-doctor-password',
+                'department_id' => $departmentId,
+                'specialization' => 'Radiologi',
+                'str_number' => 'STR-RAD-001',
+                'doctor_role' => 'Dokter Radiologi',
+            ])
+            ->assertRedirect(route('staff.management.doctors.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'bima.radiologi@example.com',
+            'role_id' => DB::table('roles')->where('role_name', 'Dokter Radiologi')->value('id'),
+        ]);
+        $this->assertDatabaseHas('doctors', [
+            'full_name' => 'Dr. Bima Radiologi',
+            'department_id' => $departmentId,
+            'specialization' => 'Radiologi',
+        ]);
+    }
+
+    public function test_doctor_account_creation_recovers_when_the_role_was_not_seeded(): void
+    {
+        DB::table('roles')->where('role_name', 'Dokter')->delete();
+        $departmentId = DB::table('departments')->insertGetId(['name' => 'Poli Umum']);
+
+        $this->actingAs($this->createUser('Resepsionis'))
+            ->post(route('staff.management.doctors.store'), [
+                'full_name' => 'Dr. Role Belum Ada',
+                'email' => 'role.belum.ada@example.com',
+                'phone_number' => '081234567892',
+                'password' => 'safe-doctor-password',
+                'password_confirmation' => 'safe-doctor-password',
+                'department_id' => $departmentId,
+                'specialization' => 'Dokter Umum',
+                'str_number' => 'STR-ROLE-001',
+            ])
+            ->assertRedirect(route('staff.management.doctors.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('roles', ['role_name' => 'Dokter']);
+        $this->assertDatabaseHas('users', [
+            'email' => 'role.belum.ada@example.com',
+            'role_id' => DB::table('roles')->where('role_name', 'Dokter')->value('id'),
+        ]);
     }
 
     public function test_doctor_account_creation_validates_password_confirmation_and_unique_identifiers(): void

@@ -307,6 +307,7 @@ class DoctorWorkflowController extends Controller
             ->where('appointments.id', $appointment)
             ->select([
                 'appointments.id',
+                'appointments.patient_id',
                 'appointments.booking_code',
                 'appointments.appointment_date',
                 'appointments.queue_number',
@@ -390,6 +391,19 @@ class DoctorWorkflowController extends Controller
             : DB::table('laboratory_orders')
                 ->where('consultation_id', $consultation->id)
                 ->first();
+        $radiologyOrder = $consultation === null
+            ? null
+            : DB::table('radiology_orders')
+                ->join('radiology_types', 'radiology_types.id', '=', 'radiology_orders.radiology_type_id')
+                ->where('radiology_orders.consultation_id', $consultation->id)
+                ->select([
+                    'radiology_orders.id',
+                    'radiology_orders.patient_id',
+                    'radiology_orders.exam_number',
+                    'radiology_orders.status',
+                    'radiology_types.name as examination_name',
+                ])
+                ->first();
         $laboratoryResultGroups = $laboratoryOrder === null
             ? []
             : LaboratoryTestCatalog::resultGroups(
@@ -436,6 +450,10 @@ class DoctorWorkflowController extends Controller
                 ])
                 ->first();
         $referralSlots = $this->availableReferralSlots((int) $record->department_id);
+        $radiologyTypes = DB::table('radiology_types')
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'modality']);
 
         return view('staff.doctor.appointments.show', [
             'appointment' => $record,
@@ -456,11 +474,13 @@ class DoctorWorkflowController extends Controller
                 ->orderBy('strength')
                 ->get(['id', 'generic_name', 'strength', 'dosage_form', 'unit', 'price', 'price_is_estimate']),
             'laboratoryOrder' => $laboratoryOrder,
+            'radiologyOrder' => $radiologyOrder,
             'laboratoryRequestedGroups' => $laboratoryRequestedGroups,
             'laboratoryResultGroups' => $laboratoryResultGroups,
             'referral' => $referral,
             'referralNursingAssessment' => $referralNursingAssessment,
             'referralSlots' => $referralSlots,
+            'radiologyTypes' => $radiologyTypes,
         ]);
     }
 
@@ -582,6 +602,19 @@ class DoctorWorkflowController extends Controller
             ],
             'laboratory_notes' => [
                 Rule::prohibitedIf(! $request->boolean('laboratory_requested')),
+                'nullable',
+                'string',
+                'max:3000',
+            ],
+            'radiology_requested' => ['sometimes', 'boolean'],
+            'radiology_type_id' => [
+                Rule::requiredIf($request->boolean('radiology_requested')),
+                Rule::prohibitedIf(! $request->boolean('radiology_requested')),
+                'integer',
+                Rule::exists('radiology_types', 'id')->where('is_active', true),
+            ],
+            'radiology_notes' => [
+                Rule::prohibitedIf(! $request->boolean('radiology_requested')),
                 'nullable',
                 'string',
                 'max:3000',
@@ -709,6 +742,17 @@ class DoctorWorkflowController extends Controller
                 ]);
             }
 
+            if ($request->boolean('radiology_requested')) {
+                $this->createRadiologyOrder(
+                    (int) $consultationId,
+                    (int) $record->patient_id,
+                    $doctorId,
+                    (int) $request->user()->id,
+                    (int) $validated['radiology_type_id'],
+                    $validated['radiology_notes'] ?? null,
+                );
+            }
+
             if ($referralSlot !== null) {
                 $referralAppointmentId = $appointmentRegistration->create(
                     (int) $record->patient_id,
@@ -738,6 +782,83 @@ class DoctorWorkflowController extends Controller
                     ? 'Catatan konsultasi tersimpan; rincian tagihan telah dikirim ke bagian keuangan.'
                     : 'Catatan konsultasi tersimpan dan kunjungan ditandai selesai.',
             );
+    }
+
+    public function storeRadiologyRequest(Request $request, int $appointment): RedirectResponse
+    {
+        $validated = $request->validate([
+            'radiology_type_id' => [
+                'required',
+                'integer',
+                Rule::exists('radiology_types', 'id')->where('is_active', true),
+            ],
+            'radiology_notes' => ['nullable', 'string', 'max:3000'],
+        ]);
+        $doctorId = $this->doctorId($request);
+
+        DB::transaction(function () use ($request, $appointment, $doctorId, $validated): void {
+            $record = $this->doctorAppointments($doctorId)
+                ->where('appointments.id', $appointment)
+                ->where('appointments.consultation_type', 'In-Person')
+                ->lockForUpdate()
+                ->select(['appointments.id', 'appointments.patient_id'])
+                ->first();
+            abort_if($record === null, 404);
+
+            $consultation = DB::table('doctor_consultations')
+                ->where('appointment_id', $appointment)
+                ->where('doctor_id', $doctorId)
+                ->lockForUpdate()
+                ->first();
+            abort_if($consultation === null, 404);
+
+            if (DB::table('radiology_orders')->where('consultation_id', $consultation->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'radiology_type_id' => 'Permintaan radiologi sudah terdaftar untuk konsultasi ini.',
+                ]);
+            }
+
+            $this->createRadiologyOrder(
+                (int) $consultation->id,
+                (int) $record->patient_id,
+                $doctorId,
+                (int) $request->user()->id,
+                (int) $validated['radiology_type_id'],
+                $validated['radiology_notes'] ?? null,
+            );
+        });
+
+        return redirect()
+            ->route('staff.doctor.appointments.show', $appointment)
+            ->with('success', 'Permintaan pemeriksaan radiologi berhasil dikirim ke Admin.');
+    }
+
+    private function createRadiologyOrder(
+        int $consultationId,
+        int $patientId,
+        int $doctorId,
+        int $userId,
+        int $radiologyTypeId,
+        ?string $clinicalNotes,
+    ): int {
+        $orderId = DB::table('radiology_orders')->insertGetId([
+            'exam_number' => 'RAD-'.now()->format('Ymd').'-'.Str::upper(Str::random(8)),
+            'consultation_id' => $consultationId,
+            'patient_id' => $patientId,
+            'referring_doctor_id' => $doctorId,
+            'radiology_type_id' => $radiologyTypeId,
+            'requested_by_user_id' => $userId,
+            'clinical_notes' => $clinicalNotes,
+            'status' => 'Menunggu konfirmasi',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('radiology_orders')->where('id', $orderId)->update([
+            'exam_number' => sprintf('RAD-%s-%08d', now()->format('Ymd'), $orderId),
+        ]);
+
+        return (int) $orderId;
     }
 
     /**

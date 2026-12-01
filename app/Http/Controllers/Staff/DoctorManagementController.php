@@ -25,7 +25,9 @@ class DoctorManagementController extends Controller
                 'users.email',
                 'users.phone_number',
                 'departments.name as department_name',
+                'roles.role_name',
             ])
+            ->join('roles', 'roles.id', '=', 'users.role_id')
             ->orderBy('doctors.full_name')
             ->get();
 
@@ -47,15 +49,23 @@ class DoctorManagementController extends Controller
             'department_id' => ['required', 'integer', 'exists:departments,id'],
             'specialization' => ['required', 'string', 'max:100'],
             'str_number' => ['required', 'string', 'max:100', Rule::unique('doctors', 'str_number')],
+            'doctor_role' => ['sometimes', Rule::in([
+                HospitalStaffRole::Doctor->value,
+                HospitalStaffRole::RadiologyDoctor->value,
+            ])],
         ]);
 
         DB::transaction(function () use ($validated): void {
+            $doctorRoleName = $validated['doctor_role'] ?? HospitalStaffRole::Doctor->value;
+            DB::table('roles')->insertOrIgnore([
+                'role_name' => $doctorRoleName,
+            ]);
             $doctorRoleId = DB::table('roles')
-                ->where('role_name', HospitalStaffRole::Doctor->value)
+                ->where('role_name', $doctorRoleName)
                 ->value('id');
 
             if ($doctorRoleId === null) {
-                throw new \RuntimeException('Role dokter belum tersedia. Jalankan seeder role staf terlebih dahulu.');
+                throw new \RuntimeException('Role dokter gagal disiapkan.');
             }
 
             $userId = DB::table('users')->insertGetId([

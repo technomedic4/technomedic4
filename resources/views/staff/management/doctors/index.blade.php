@@ -83,6 +83,13 @@
                                 <label for="specialization">Spesialisasi <span>*</span></label>
                                 <input id="specialization" name="specialization" value="{{ old('specialization') }}" maxlength="100" required>
                             </div>
+                            <div class="staff-form-field">
+                                <label for="doctor_role">Jenis akun dokter <span>*</span></label>
+                                <select id="doctor_role" name="doctor_role" required>
+                                    <option value="{{ \App\Support\HospitalStaffRole::Doctor->value }}" @selected(old('doctor_role', \App\Support\HospitalStaffRole::Doctor->value) === \App\Support\HospitalStaffRole::Doctor->value)>Dokter pengirim</option>
+                                    <option value="{{ \App\Support\HospitalStaffRole::RadiologyDoctor->value }}" @selected(old('doctor_role') === \App\Support\HospitalStaffRole::RadiologyDoctor->value)>Dokter Radiologi</option>
+                                </select>
+                            </div>
                             <div class="staff-form-field staff-field-wide">
                                 <label for="str_number">Nomor STR <span>*</span></label>
                                 <input id="str_number" name="str_number" value="{{ old('str_number') }}" maxlength="100" required>
@@ -98,11 +105,12 @@
                     <div class="staff-panel-heading"><div><h2>Dokter terdaftar</h2><p>{{ $doctors->count() }} akun dokter terhubung ke departemen.</p></div></div>
                     <div class="staff-table-wrap">
                         <table class="staff-table staff-doctor-table">
-                            <thead><tr><th>Nama dokter</th><th>Poli</th><th>Spesialisasi</th><th>Nomor STR</th><th>Email akun</th><th>Telepon</th></tr></thead>
+                            <thead><tr><th>Nama dokter</th><th>Jenis akun</th><th>Poli</th><th>Spesialisasi</th><th>Nomor STR</th><th>Email akun</th><th>Telepon</th></tr></thead>
                             <tbody>
                                 @forelse ($doctors as $doctor)
                                     <tr>
                                         <td><strong class="staff-patient-name">{{ $doctor->full_name }}</strong></td>
+                                        <td>{{ $doctor->role_name }}</td>
                                         <td>{{ $doctor->department_name }}</td>
                                         <td>{{ $doctor->specialization }}</td>
                                         <td>{{ $doctor->str_number }}</td>
@@ -110,7 +118,7 @@
                                         <td>{{ $doctor->phone_number }}</td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="6" class="staff-table-empty">Belum ada akun dokter terdaftar.</td></tr>
+                                    <tr><td colspan="7" class="staff-table-empty">Belum ada akun dokter terdaftar.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>

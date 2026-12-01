@@ -11,6 +11,7 @@ use App\Http\Controllers\Staff\MedicalRecordController;
 use App\Http\Controllers\Staff\NurseManagementController;
 use App\Http\Controllers\Staff\NursingController;
 use App\Http\Controllers\Staff\PharmacyController;
+use App\Http\Controllers\Staff\RadiologyController;
 use App\Http\Controllers\Staff\ReceptionController;
 use App\Http\Controllers\StaffDashboardController;
 use App\Http\Controllers\TeleconsultationController;
@@ -49,6 +50,44 @@ Route::middleware(['auth', 'staff'])
     ->group(function (): void {
         Route::get('/', StaffDashboardController::class)->name('dashboard');
 
+        Route::middleware('staff-role:Admin,Resepsionis,Perawat,Dokter Radiologi')
+            ->prefix('radiology')
+            ->name('radiology.')
+            ->group(function (): void {
+                Route::get('/', [RadiologyController::class, 'index'])->name('dashboard');
+                Route::get('/requests', [RadiologyController::class, 'requests'])->name('requests.index');
+                Route::get('/queue', [RadiologyController::class, 'queue'])->name('queue.index');
+                Route::get('/examinations', [RadiologyController::class, 'examinations'])->name('examinations.index');
+                Route::get('/results', [RadiologyController::class, 'results'])->name('results.index');
+                Route::get('/history', [RadiologyController::class, 'history'])->name('history.index');
+                Route::get('/orders/{order}', [RadiologyController::class, 'show'])->whereNumber('order')->name('orders.show');
+
+                Route::middleware('staff-role:Admin,Resepsionis')->group(function (): void {
+                    Route::post('/orders/{order}/schedule', [RadiologyController::class, 'schedule'])->whereNumber('order')->name('orders.schedule');
+                    Route::post('/orders/{order}/queue', [RadiologyController::class, 'addToQueue'])->whereNumber('order')->name('orders.queue');
+                    Route::post('/orders/{order}/cancel', [RadiologyController::class, 'cancel'])->whereNumber('order')->name('orders.cancel');
+                    Route::get('/types', [RadiologyController::class, 'types'])->name('types.index');
+                    Route::post('/types', [RadiologyController::class, 'storeType'])->name('types.store');
+                    Route::put('/types/{type}', [RadiologyController::class, 'updateType'])->whereNumber('type')->name('types.update');
+                    Route::patch('/types/{type}/availability', [RadiologyController::class, 'toggleType'])->whereNumber('type')->name('types.availability');
+                });
+
+                Route::middleware('staff-role:Perawat')->group(function (): void {
+                    Route::post('/orders/{order}/verify', [RadiologyController::class, 'verifyPatient'])->whereNumber('order')->name('orders.verify');
+                    Route::post('/orders/{order}/complete', [RadiologyController::class, 'completeExamination'])->whereNumber('order')->name('orders.complete');
+                });
+
+                Route::middleware('staff-role:Dokter Radiologi')->group(function (): void {
+                    Route::post('/orders/{order}/interpretation', [RadiologyController::class, 'saveInterpretation'])->whereNumber('order')->name('orders.interpretation');
+                    Route::post('/orders/{order}/publish', [RadiologyController::class, 'publishResult'])->whereNumber('order')->name('orders.publish');
+                });
+            });
+
+        Route::middleware('staff-role:Admin,Resepsionis,Perawat,Dokter Radiologi,Dokter')
+            ->get('/radiology/images/{image}', [RadiologyController::class, 'image'])
+            ->whereNumber('image')
+            ->name('radiology.images.show');
+
         Route::middleware('staff-role:Farmasi')
             ->prefix('pharmacy')
             ->name('pharmacy.')
@@ -77,6 +116,7 @@ Route::middleware(['auth', 'staff'])
                 Route::get('/appointments/{appointment}', [DoctorWorkflowController::class, 'show'])->name('appointments.show');
                 Route::post('/appointments/{appointment}/patient-condition', [DoctorWorkflowController::class, 'storePatientCondition'])->name('appointments.patient-condition.store');
                 Route::post('/appointments/{appointment}/consultation', [DoctorWorkflowController::class, 'storeConsultation'])->name('appointments.consultation.store');
+                Route::post('/appointments/{appointment}/radiology', [DoctorWorkflowController::class, 'storeRadiologyRequest'])->name('appointments.radiology.store');
                 Route::get('/teleconsultations', [TeleconsultationController::class, 'index'])->name('teleconsultations.index');
                 Route::get('/teleconsultations/{appointment}', [TeleconsultationController::class, 'show'])->name('teleconsultations.show');
                 Route::post('/teleconsultations/{appointment}/messages', [TeleconsultationController::class, 'sendMessage'])->name('teleconsultations.messages.store');

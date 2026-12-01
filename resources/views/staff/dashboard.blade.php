@@ -40,6 +40,10 @@
                         <span class="staff-navigation-icon">＋</span>
                         Rawat inap
                     </a>
+                    <a class="staff-navigation-link" href="{{ route('staff.radiology.dashboard') }}">
+                        <span class="staff-navigation-icon">◉</span>
+                        Modul radiologi
+                    </a>
                 @elseif ($roleLabel === \App\Support\HospitalStaffRole::Doctor->value)
                     <a class="staff-navigation-link" href="{{ route('staff.doctor.appointments.index') }}">
                         <span class="staff-navigation-icon">◷</span>
@@ -73,6 +77,10 @@
                     <a class="staff-navigation-link" href="{{ route('staff.nursing.billing.index') }}">
                         <span class="staff-navigation-icon">▣</span>
                         Tagihan
+                    </a>
+                    <a class="staff-navigation-link" href="{{ route('staff.radiology.dashboard') }}">
+                        <span class="staff-navigation-icon">◉</span>
+                        Pemeriksaan radiologi
                     </a>
                 @else
                     <span class="staff-navigation-link is-disabled" aria-disabled="true">

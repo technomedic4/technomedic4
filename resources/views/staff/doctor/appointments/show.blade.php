@@ -179,6 +179,43 @@
                                 @endif
                             </div>
                         @endif
+                        @if ($radiologyOrder)
+                            <div class="staff-record-field">
+                                <span>Permintaan pemeriksaan radiologi</span>
+                                <p>{{ $radiologyOrder->examination_name }} · {{ $radiologyOrder->exam_number }}</p>
+                                <span class="staff-status {{ $radiologyOrder->status === 'Hasil diterbitkan' ? 'is-completed' : 'is-pending' }}">{{ $radiologyOrder->status }}</span>
+                                @if ($radiologyOrder->status === 'Hasil diterbitkan')
+                                    <a class="staff-inline-action" href="{{ route('staff.medical-records.show', $radiologyOrder->patient_id) }}">Lihat hasil di rekam medis</a>
+                                @endif
+                            </div>
+                        @else
+                            <section class="staff-form-panel">
+                                <div class="staff-panel-heading"><div><h2>Ajukan pemeriksaan radiologi</h2><p>Konsultasi sudah tersimpan. Anda masih dapat mengirim permintaan radiologi untuk pasien ini.</p></div></div>
+                                @if ($radiologyTypes->isNotEmpty())
+                                    <form class="staff-data-form" action="{{ route('staff.doctor.appointments.radiology.store', $appointment->id) }}" method="post">
+                                        @csrf
+                                        <div class="staff-form-grid">
+                                            <div class="staff-form-field">
+                                                <label for="radiology_type_id">Jenis pemeriksaan radiologi <span>*</span></label>
+                                                <select id="radiology_type_id" name="radiology_type_id" required>
+                                                    <option value="">Pilih jenis pemeriksaan</option>
+                                                    @foreach ($radiologyTypes as $type)
+                                                        <option value="{{ $type->id }}" @selected((string) old('radiology_type_id') === (string) $type->id)>{{ $type->name }} · {{ $type->modality }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="staff-form-field">
+                                                <label for="radiology_notes">Informasi klinis untuk radiologi <span class="staff-optional-label">Opsional</span></label>
+                                                <textarea id="radiology_notes" name="radiology_notes" rows="3" maxlength="3000">{{ old('radiology_notes') }}</textarea>
+                                            </div>
+                                        </div>
+                                        <div class="staff-form-actions"><button class="staff-action-button" type="submit">Kirim permintaan radiologi</button></div>
+                                    </form>
+                                @else
+                                    <p class="staff-data-note">Belum ada jenis pemeriksaan radiologi aktif. Hubungi Admin.</p>
+                                @endif
+                            </section>
+                        @endif
                         @if ($consultation->referral_doctor_id)
                             <div class="staff-record-field"><span>Alasan rujukan</span><p>{{ $consultation->referral_reason }}</p></div>
                             <div class="staff-record-field"><span>Hasil pemeriksaan untuk rujukan</span><p>{{ $consultation->examination_findings }}</p></div>
@@ -332,6 +369,29 @@
                                 <div class="staff-form-field staff-field-wide">
                                     <label for="laboratory_notes">Informasi klinis untuk laboratorium <span class="staff-optional-label">Opsional</span></label>
                                     <textarea id="laboratory_notes" name="laboratory_notes" rows="3" maxlength="3000">{{ old('laboratory_notes') }}</textarea>
+                                </div>
+                                <div class="staff-form-field staff-field-wide">
+                                    <label class="staff-lab-request-toggle" for="radiology_requested">
+                                        <input id="radiology_requested" name="radiology_requested" type="checkbox" value="1" @checked(old('radiology_requested'))>
+                                        <span>Rujuk pasien untuk pemeriksaan radiologi</span>
+                                    </label>
+                                    <small>Permintaan radiologi akan diteruskan ke Admin untuk dijadwalkan.</small>
+                                </div>
+                                <div class="staff-form-field">
+                                    <label for="radiology_type_id">Jenis pemeriksaan radiologi</label>
+                                    <select id="radiology_type_id" name="radiology_type_id">
+                                        <option value="">Pilih jenis pemeriksaan</option>
+                                        @foreach ($radiologyTypes as $type)
+                                            <option value="{{ $type->id }}" @selected((string) old('radiology_type_id') === (string) $type->id)>{{ $type->name }} · {{ $type->modality }}</option>
+                                        @endforeach
+                                    </select>
+                                    @if ($radiologyTypes->isEmpty())
+                                        <small>Belum ada jenis pemeriksaan aktif. Hubungi Admin.</small>
+                                    @endif
+                                </div>
+                                <div class="staff-form-field">
+                                    <label for="radiology_notes">Informasi klinis untuk radiologi <span class="staff-optional-label">Opsional</span></label>
+                                    <textarea id="radiology_notes" name="radiology_notes" rows="3" maxlength="3000">{{ old('radiology_notes') }}</textarea>
                                 </div>
                                 <div class="staff-form-field staff-field-wide">
                                     <label for="notes">Catatan tambahan <span class="staff-optional-label">Opsional</span></label>
