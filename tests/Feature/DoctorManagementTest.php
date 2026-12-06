@@ -55,7 +55,8 @@ class DoctorManagementTest extends TestCase
         $departmentId = DB::table('departments')->insertGetId(['name' => 'Poli Anak']);
 
         $this->actingAs($this->createUser('Resepsionis'))
-            ->post(route('staff.management.doctors.store'), [
+            ->post(route('staff.management.accounts.store'), [
+                'role' => 'Dokter',
                 'full_name' => 'Dr. Sari Utami',
                 'email' => 'sari.utami@example.com',
                 'phone_number' => '081234567890',
@@ -65,7 +66,7 @@ class DoctorManagementTest extends TestCase
                 'specialization' => 'Dokter Anak',
                 'str_number' => 'STR-ANAK-001',
             ])
-            ->assertRedirect(route('staff.management.doctors.index'))
+            ->assertRedirect(route('staff.management.accounts.index'))
             ->assertSessionHas('success');
 
         $doctorAccount = DB::table('users')
@@ -86,7 +87,7 @@ class DoctorManagementTest extends TestCase
             'str_number' => 'STR-ANAK-001',
         ]);
 
-        $this->get(route('staff.management.doctors.index'))
+        $this->get(route('staff.management.accounts.index'))
             ->assertOk()
             ->assertSeeText('Dr. Sari Utami')
             ->assertSeeText('Poli Anak')
@@ -101,23 +102,20 @@ class DoctorManagementTest extends TestCase
     public function test_admin_and_other_staff_cannot_manage_doctor_accounts(): void
     {
         $this->actingAs($this->createUser('Admin'))
-            ->get(route('staff.management.doctors.index'))
+            ->get(route('staff.management.accounts.index'))
             ->assertForbidden();
 
         $this->actingAs($this->createUser('Resepsionis'))
-            ->post(route('staff.management.doctors.store'), [])
+            ->post(route('staff.management.accounts.store'), [])
             ->assertSessionHasErrors([
-                'full_name',
+                'role',
                 'email',
                 'phone_number',
                 'password',
-                'department_id',
-                'specialization',
-                'str_number',
             ]);
 
         $this->actingAs($this->createUser('Dokter'))
-            ->get(route('staff.management.doctors.index'))
+            ->get(route('staff.management.accounts.index'))
             ->assertForbidden();
     }
 
@@ -127,7 +125,8 @@ class DoctorManagementTest extends TestCase
         $departmentId = DB::table('departments')->insertGetId(['name' => 'Radiologi']);
 
         $this->actingAs($this->createUser('Resepsionis'))
-            ->post(route('staff.management.doctors.store'), [
+            ->post(route('staff.management.accounts.store'), [
+                'role' => 'Dokter Radiologi',
                 'full_name' => 'Dr. Bima Radiologi',
                 'email' => 'bima.radiologi@example.com',
                 'phone_number' => '081234567891',
@@ -136,9 +135,8 @@ class DoctorManagementTest extends TestCase
                 'department_id' => $departmentId,
                 'specialization' => 'Radiologi',
                 'str_number' => 'STR-RAD-001',
-                'doctor_role' => 'Dokter Radiologi',
             ])
-            ->assertRedirect(route('staff.management.doctors.index'))
+            ->assertRedirect(route('staff.management.accounts.index'))
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('users', [
@@ -158,7 +156,8 @@ class DoctorManagementTest extends TestCase
         $departmentId = DB::table('departments')->insertGetId(['name' => 'Poli Umum']);
 
         $this->actingAs($this->createUser('Resepsionis'))
-            ->post(route('staff.management.doctors.store'), [
+            ->post(route('staff.management.accounts.store'), [
+                'role' => 'Dokter',
                 'full_name' => 'Dr. Role Belum Ada',
                 'email' => 'role.belum.ada@example.com',
                 'phone_number' => '081234567892',
@@ -168,7 +167,7 @@ class DoctorManagementTest extends TestCase
                 'specialization' => 'Dokter Umum',
                 'str_number' => 'STR-ROLE-001',
             ])
-            ->assertRedirect(route('staff.management.doctors.index'))
+            ->assertRedirect(route('staff.management.accounts.index'))
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('roles', ['role_name' => 'Dokter']);
@@ -192,8 +191,9 @@ class DoctorManagementTest extends TestCase
         ]);
 
         $this->actingAs($receptionist)
-            ->from(route('staff.management.doctors.index'))
-            ->post(route('staff.management.doctors.store'), [
+            ->from(route('staff.management.accounts.index'))
+            ->post(route('staff.management.accounts.store'), [
+                'role' => 'Dokter',
                 'full_name' => 'Dr. Baru',
                 'email' => $existingDoctor->email,
                 'phone_number' => $existingDoctor->phone_number,
@@ -203,7 +203,7 @@ class DoctorManagementTest extends TestCase
                 'specialization' => 'Dokter Umum',
                 'str_number' => 'STR-EXISTING',
             ])
-            ->assertRedirect(route('staff.management.doctors.index'))
+            ->assertRedirect(route('staff.management.accounts.index'))
             ->assertSessionHasErrors(['email', 'phone_number', 'password', 'str_number']);
 
         $this->assertDatabaseCount('doctors', 1);

@@ -94,20 +94,10 @@
                         <span class="staff-soon">Tahap berikutnya</span>
                     </span>
                 @endif
-                @if ($roleLabel === 'Resepsionis')
-                    <a class="staff-navigation-link" href="{{ route('staff.management.doctors.index') }}">
+                @if ($roleLabel === \App\Support\HospitalStaffRole::Receptionist->value)
+                    <a class="staff-navigation-link" href="{{ route('staff.management.accounts.index') }}">
                         <span class="staff-navigation-icon">＋</span>
-                        Manajemen dokter
-                    </a>
-                @endif
-                @if (in_array($roleLabel, ['Resepsionis', 'Admin'], true))
-                    <a class="staff-navigation-link" href="{{ route('staff.management.nurses.index') }}">
-                        <span class="staff-navigation-icon">＋</span>
-                        Manajemen perawat
-                    </a>
-                    <a class="staff-navigation-link" href="{{ route('staff.management.laboratory.index') }}">
-                        <span class="staff-navigation-icon">▤</span>
-                        Manajemen laboratorium
+                        Kelola Akun
                     </a>
                 @endif
                 @if (in_array($roleLabel, ['Resepsionis', 'Admin', \App\Support\HospitalStaffRole::Doctor->value], true))

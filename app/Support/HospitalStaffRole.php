@@ -14,6 +14,19 @@ enum HospitalStaffRole: string
     case Laboratory = 'Laboratorium';
 
     /**
+     * @return list<self>
+     */
+    public static function accountManagementRoles(): array
+    {
+        return [
+            self::Doctor,
+            self::RadiologyDoctor,
+            self::Nurse,
+            self::Laboratory,
+        ];
+    }
+
+    /**
      * @return list<string>
      */
     public static function values(): array

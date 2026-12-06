@@ -48,6 +48,8 @@ class InpatientNursingWorkflowTest extends TestCase
             $table->unsignedInteger('user_id');
             $table->unsignedInteger('department_id');
             $table->string('full_name');
+            $table->string('specialization')->nullable();
+            $table->string('str_number')->nullable();
         });
 
         Schema::create('doctor_schedules', function (Blueprint $table): void {
@@ -647,23 +649,24 @@ class InpatientNursingWorkflowTest extends TestCase
         $this->assertDatabaseCount('inpatient_admissions', 1);
     }
 
-    public function test_administrator_can_create_a_nurse_account(): void
+    public function test_receptionist_can_create_a_nurse_account(): void
     {
         DB::table('roles')->insert(['role_name' => 'Perawat']);
-        $administrator = $this->createUser('Admin');
+        $receptionist = $this->createUser('Resepsionis');
 
-        $this->actingAs($administrator)
-            ->get(route('staff.management.nurses.index'))
+        $this->actingAs($receptionist)
+            ->get(route('staff.management.accounts.index'))
             ->assertOk()
-            ->assertSeeText('Buat akun perawat');
+            ->assertSeeText('Kelola Akun');
 
-        $this->post(route('staff.management.nurses.store'), [
+        $this->post(route('staff.management.accounts.store'), [
+            'role' => 'Perawat',
             'email' => 'perawat.baru@example.com',
             'phone_number' => '081299998888',
             'password' => 'password-rahasia-12',
             'password_confirmation' => 'password-rahasia-12',
         ])
-            ->assertRedirect(route('staff.management.nurses.index'))
+            ->assertRedirect(route('staff.management.accounts.index'))
             ->assertSessionHas('success');
 
         $nurseRoleId = DB::table('roles')->where('role_name', 'Perawat')->value('id');

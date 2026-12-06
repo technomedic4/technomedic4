@@ -53,6 +53,7 @@ class DoctorWorkflowTest extends TestCase
             $table->unsignedInteger('department_id');
             $table->string('full_name');
             $table->string('specialization')->nullable();
+            $table->string('str_number')->nullable();
         });
 
         Schema::create('doctor_schedules', function (Blueprint $table): void {
@@ -809,13 +810,14 @@ class DoctorWorkflowTest extends TestCase
         DB::table('roles')->insert(['role_name' => 'Laboratorium']);
 
         $this->actingAs($receptionist)
-            ->post(route('staff.management.laboratory.store'), [
+            ->post(route('staff.management.accounts.store'), [
+                'role' => 'Laboratorium',
                 'email' => 'lab.staff@example.com',
                 'phone_number' => '081234567891',
                 'password' => 'laboratory-password',
                 'password_confirmation' => 'laboratory-password',
             ])
-            ->assertRedirect(route('staff.management.laboratory.index'))
+            ->assertRedirect(route('staff.management.accounts.index'))
             ->assertSessionHas('success');
 
         $this->assertDatabaseHas('users', [
@@ -826,7 +828,7 @@ class DoctorWorkflowTest extends TestCase
         ]);
 
         $this->actingAs($receptionist)
-            ->get(route('staff.management.laboratory.index'))
+            ->get(route('staff.management.accounts.index'))
             ->assertOk()
             ->assertSeeText('lab.staff@example.com');
 
@@ -836,7 +838,7 @@ class DoctorWorkflowTest extends TestCase
             ->get(route('staff.dashboard'))
             ->assertRedirect(route('staff.laboratory.requests.index'));
 
-        $this->get(route('staff.management.laboratory.index'))
+        $this->get(route('staff.management.accounts.index'))
             ->assertForbidden();
     }
 

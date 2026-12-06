@@ -1,14 +1,12 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Staff\AccountManagementController;
 use App\Http\Controllers\Staff\BillingController;
-use App\Http\Controllers\Staff\DoctorManagementController;
 use App\Http\Controllers\Staff\DoctorWorkflowController;
 use App\Http\Controllers\Staff\InpatientAdmissionController;
 use App\Http\Controllers\Staff\LaboratoryController;
-use App\Http\Controllers\Staff\LaboratoryStaffManagementController;
 use App\Http\Controllers\Staff\MedicalRecordController;
-use App\Http\Controllers\Staff\NurseManagementController;
 use App\Http\Controllers\Staff\NursingController;
 use App\Http\Controllers\Staff\PharmacyController;
 use App\Http\Controllers\Staff\RadiologyController;
@@ -197,20 +195,12 @@ Route::middleware(['auth', 'staff'])
                 Route::post('/{bill}/cancel', [BillingController::class, 'cancel'])->whereNumber('bill')->name('cancel');
             });
 
-        Route::middleware('staff-role:Resepsionis,Admin')
-            ->prefix('management/nurses')
-            ->name('management.nurses.')
+        Route::middleware('staff-role:Resepsionis')
+            ->prefix('management/accounts')
+            ->name('management.accounts.')
             ->group(function (): void {
-                Route::get('/', [NurseManagementController::class, 'index'])->name('index');
-                Route::post('/', [NurseManagementController::class, 'store'])->name('store');
-            });
-
-        Route::middleware('staff-role:Resepsionis,Admin')
-            ->prefix('management/laboratory')
-            ->name('management.laboratory.')
-            ->group(function (): void {
-                Route::get('/', [LaboratoryStaffManagementController::class, 'index'])->name('index');
-                Route::post('/', [LaboratoryStaffManagementController::class, 'store'])->name('store');
+                Route::get('/', [AccountManagementController::class, 'index'])->name('index');
+                Route::post('/', [AccountManagementController::class, 'store'])->name('store');
             });
 
         Route::middleware('staff-role:Resepsionis,Admin,Dokter')
@@ -237,13 +227,6 @@ Route::middleware(['auth', 'staff'])
         Route::middleware('staff-role:Resepsionis,Admin,Dokter')
             ->get('/records/{patient}', [MedicalRecordController::class, 'show'])
             ->name('records.show');
-
-        Route::middleware('staff-role:Resepsionis')
-            ->name('management.')
-            ->group(function (): void {
-                Route::get('/doctors', [DoctorManagementController::class, 'index'])->name('doctors.index');
-                Route::post('/doctors', [DoctorManagementController::class, 'store'])->name('doctors.store');
-            });
 
         Route::middleware('staff-role:Resepsionis,Admin')
             ->name('reception.')
