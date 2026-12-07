@@ -58,7 +58,48 @@ class AccountManagementTest extends TestCase
             ->assertSeeText('Dokter Radiologi')
             ->assertSeeText('Perawat')
             ->assertSeeText('Laboratorium')
+            ->assertSeeText('Keuangan')
+            ->assertSeeText('Farmasi')
             ->assertDontSeeText('Admin');
+    }
+
+    public static function accountRoles(): array
+    {
+        return [
+            'finance' => ['Keuangan', 'finance.staff@example.com', '081234567801'],
+            'pharmacy' => ['Farmasi', 'pharmacy.staff@example.com', '081234567802'],
+        ];
+    }
+
+    #[DataProvider('accountRoles')]
+    public function test_receptionist_can_create_accounts_with_additional_roles(
+        string $roleName,
+        string $email,
+        string $phoneNumber,
+    ): void {
+        $receptionist = $this->createUser('Resepsionis');
+
+        $this->actingAs($receptionist)
+            ->post(route('staff.management.accounts.store'), [
+                'role' => $roleName,
+                'email' => $email,
+                'phone_number' => $phoneNumber,
+                'password' => 'password-rahasia-12',
+                'password_confirmation' => 'password-rahasia-12',
+            ])
+            ->assertRedirect(route('staff.management.accounts.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('users', [
+            'email' => $email,
+            'phone_number' => $phoneNumber,
+            'role_id' => DB::table('roles')->where('role_name', $roleName)->value('id'),
+            'is_active' => true,
+        ]);
+        self::assertTrue(Hash::check(
+            'password-rahasia-12',
+            DB::table('users')->where('email', $email)->value('password_hash'),
+        ));
     }
 
     public static function nonReceptionistRoles(): array
@@ -117,6 +158,44 @@ class AccountManagementTest extends TestCase
             ->assertSessionHasErrors('role');
 
         $this->assertDatabaseMissing('users', ['email' => 'new.admin@example.com']);
+    }
+
+    public function test_receptionist_can_create_an_account_with_a_five_character_password(): void
+    {
+        $receptionist = $this->createUser('Resepsionis');
+
+        $this->actingAs($receptionist)
+            ->post(route('staff.management.accounts.store'), [
+                'role' => 'Perawat',
+                'email' => 'nurse.five@example.com',
+                'phone_number' => '081234567890',
+                'password' => '12345',
+                'password_confirmation' => '12345',
+            ])
+            ->assertRedirect(route('staff.management.accounts.index'))
+            ->assertSessionHas('success');
+
+        self::assertTrue(Hash::check(
+            '12345',
+            DB::table('users')->where('email', 'nurse.five@example.com')->value('password_hash'),
+        ));
+    }
+
+    public function test_receptionist_cannot_create_an_account_with_a_four_character_password(): void
+    {
+        $receptionist = $this->createUser('Resepsionis');
+
+        $this->actingAs($receptionist)
+            ->post(route('staff.management.accounts.store'), [
+                'role' => 'Perawat',
+                'email' => 'nurse.four@example.com',
+                'phone_number' => '081234567891',
+                'password' => '1234',
+                'password_confirmation' => '1234',
+            ])
+            ->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('users', ['email' => 'nurse.four@example.com']);
     }
 
     private function createUser(string $roleName): User

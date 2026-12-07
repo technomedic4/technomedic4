@@ -66,7 +66,7 @@ class AccountManagementController extends Controller
             'role' => ['required', Rule::in($accountRoleValues)],
             'email' => ['required', 'email', 'max:100', Rule::unique('users', 'email')],
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'min:5', 'confirmed'],
             'full_name' => [Rule::excludeIf(! $isDoctorRole), 'required', 'string', 'max:150'],
             'department_id' => [Rule::excludeIf(! $isDoctorRole), 'required', 'integer', 'exists:departments,id'],
             'specialization' => [Rule::excludeIf(! $isDoctorRole), 'required', 'string', 'max:100'],

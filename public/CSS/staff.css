@@ -322,23 +322,6 @@
     font-size: 17px;
 }
 
-.staff-navigation-link.is-disabled {
-    min-height: 44px;
-    flex-wrap: wrap;
-    gap: 0 9px;
-    padding-top: 5px;
-    padding-bottom: 5px;
-    color: #758798;
-}
-
-.staff-soon {
-    width: 100%;
-    margin-left: 30px;
-    color: #9aa8b4;
-    font-size: 9px;
-    font-weight: 400;
-}
-
 .staff-logout-form {
     margin-top: auto;
 }
@@ -1637,7 +1620,6 @@
     .staff-sidebar-caption,
     .staff-sidebar-user,
     .staff-navigation-label,
-    .staff-navigation-link.is-disabled,
     .staff-logout-form {
         display: none;
     }

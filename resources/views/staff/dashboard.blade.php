@@ -82,17 +82,6 @@
                         <span class="staff-navigation-icon">◉</span>
                         Pemeriksaan radiologi
                     </a>
-                @else
-                    <span class="staff-navigation-link is-disabled" aria-disabled="true">
-                    <span class="staff-navigation-icon">▤</span>
-                    Pasien & pendaftaran
-                    <span class="staff-soon">Tahap berikutnya</span>
-                </span>
-                    <span class="staff-navigation-link is-disabled" aria-disabled="true">
-                        <span class="staff-navigation-icon">◷</span>
-                        Antrean
-                        <span class="staff-soon">Tahap berikutnya</span>
-                    </span>
                 @endif
                 @if ($roleLabel === \App\Support\HospitalStaffRole::Receptionist->value)
                     <a class="staff-navigation-link" href="{{ route('staff.management.accounts.index') }}">
@@ -105,27 +94,12 @@
                         <span class="staff-navigation-icon">＋</span>
                         Rekam medis & laporan
                     </a>
-                @else
-                    <span class="staff-navigation-link is-disabled" aria-disabled="true">
-                        <span class="staff-navigation-icon">＋</span>
-                        Rekam medis & laporan
-                        <span class="staff-soon">Tahap berikutnya</span>
-                    </span>
                 @endif
                 @if (in_array($roleLabel, ['Resepsionis', 'Keuangan', 'Admin'], true))
                     <a class="staff-navigation-link" href="{{ route('staff.billing.index') }}">
                         <span class="staff-navigation-icon">▣</span>
                         Tagihan
                     </a>
-                @elseif (! in_array($roleLabel, [
-                    \App\Support\HospitalStaffRole::Doctor->value,
-                    \App\Support\HospitalStaffRole::Nurse->value,
-                ], true))
-                    <span class="staff-navigation-link is-disabled" aria-disabled="true">
-                        <span class="staff-navigation-icon">▣</span>
-                        Tagihan
-                        <span class="staff-soon">Tahap berikutnya</span>
-                    </span>
                 @endif
             </nav>
 

@@ -66,12 +66,12 @@
                             </div>
                             <div class="staff-form-field">
                                 <label for="password">Kata sandi awal <span>*</span></label>
-                                <input id="password" name="password" type="password" minlength="12" autocomplete="new-password" required>
-                                <small>Minimal 12 karakter. Sampaikan kata sandi kepada pemilik akun secara aman.</small>
+                                <input id="password" name="password" type="password" minlength="5" autocomplete="new-password" required>
+                                <small>Minimal 5 karakter. Sampaikan kata sandi kepada pemilik akun secara aman.</small>
                             </div>
                             <div class="staff-form-field">
                                 <label for="password_confirmation">Konfirmasi kata sandi <span>*</span></label>
-                                <input id="password_confirmation" name="password_confirmation" type="password" minlength="12" autocomplete="new-password" required>
+                                <input id="password_confirmation" name="password_confirmation" type="password" minlength="5" autocomplete="new-password" required>
                             </div>
                             <div id="doctor-profile-fields" class="staff-field-wide" @if (! $hasDoctorProfile) hidden @endif>
                                 <div class="staff-form-grid">

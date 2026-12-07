@@ -23,6 +23,8 @@ enum HospitalStaffRole: string
             self::RadiologyDoctor,
             self::Nurse,
             self::Laboratory,
+            self::Finance,
+            self::Pharmacy,
         ];
     }
 

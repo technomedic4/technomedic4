@@ -219,6 +219,8 @@ class StaffPortalTest extends TestCase
             ->assertSeeText('Tagihan tercatat')
             ->assertSeeText('Tagihan terbaru')
             ->assertSeeText('INV-TEST-001')
+            ->assertDontSeeText('Tahap berikutnya')
+            ->assertDontSeeText('Pasien & pendaftaran')
             ->assertDontSeeText('Pendaftaran hari ini');
     }
 
